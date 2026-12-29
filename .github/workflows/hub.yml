@@ -1,0 +1,22 @@
+name: push to Environments Hub
+# The prime CLI does not run on native Windows (it imports the Unix-only fcntl),
+# so the environment is pushed from a Linux runner. Needs a repository secret
+# PRIME_API_KEY. Run it from the Actions tab: "push to Environments Hub" > Run workflow.
+on:
+  workflow_dispatch:
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv tool install prime
+      - name: prime env push
+        env:
+          PRIME_API_KEY: ${{ secrets.PRIME_API_KEY }}
+        working-directory: environments/prolifot_forecast_env
+        run: prime env push --visibility PUBLIC --plain
+      - name: check it is on the Hub
+        env:
+          PRIME_API_KEY: ${{ secrets.PRIME_API_KEY }}
+        run: prime env status prolifot-forecast-env --plain || true
