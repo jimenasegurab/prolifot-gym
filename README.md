@@ -79,7 +79,7 @@ prime env install jimenasegurab/prolifot-forecast-env        # then, anywhere
 vf-validate prolifot-forecast-env -n 20 --runtime.type subprocess
 ```
 
-`vf-validate` passes the gold check (true-parameter forecast scores above 0.95) and the no-op check (no submission scores 0) on every task checked.
+`vf-validate` passes the gold check (true-parameter forecast scores above 0.95) and the no-op check (no submission scores 0) on every task checked. Not yet pushed to the Hub: the `push to Environments Hub` workflow does it from a Linux runner once a `PRIME_API_KEY` repository secret exists (the prime CLI does not run on native Windows).
 
 ## The task
 
