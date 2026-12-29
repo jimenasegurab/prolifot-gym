@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "prolifot-gym"
-version = "0.1.0"
+version = "0.2.0"
 description = "An agentic forecasting environment for bioreactor runs: procedural tasks with ground truth, ProlifOT tools, verifiable rewards, baselines and trace-level failure attribution."
 readme = "README.md"
 license = "MIT"
@@ -19,4 +19,4 @@ verifiers = ["verifiers>=0.5.2"]
 test = ["pytest>=7"]
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/prolifot_gym", "src/prolifot_forecast_env"]
+packages = ["src/prolifot_gym"]

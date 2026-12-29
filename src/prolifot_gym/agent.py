@@ -16,6 +16,38 @@ import os
 from .env import SYSTEM_PROMPT, TOOLS, Episode, dumps
 
 
+def depletion_day(days, dens, glu, crit=2.0, horizon=12.0):
+    """Project glucose forward, with consumption proportional to biomass and biomass
+    growing at its last observed rate; return the day it falls below `crit`, or None."""
+    rate = (glu[-2] - glu[-1]) / (days[-1] - days[-2])
+    if rate <= 0:
+        return None
+    growth = (dens[-1] / dens[-2]) ** (1 / (days[-1] - days[-2]))
+    used, t, n = 0.0, days[-1], dens[-1]
+    while used < glu[-1] - crit and t < horizon:
+        used += rate * (n / dens[-1]) * 0.1
+        n *= growth ** 0.1
+        t += 0.1
+    return t if t < horizon else None
+
+
+def glucose_cap(sub, days, dens, glu, target):
+    """If glucose runs out before the horizon, cap the forecast near the density at
+    depletion. Returns (submission, depletion day or None)."""
+    t = depletion_day(days, dens, glu)
+    if t is None:
+        return dict(sub), None
+    growth = (dens[-1] / dens[-2]) ** (1 / (days[-1] - days[-2]))
+    cap = dens[-1] * growth ** (t - days[-1]) * 1.15
+    out = dict(sub)
+    out["median"] = min(out["median"], cap)
+    out["hi"] = max(out["median"], min(out["hi"], cap * 1.3))
+    out["lo"] = min(out["lo"], out["median"] * 0.85)
+    out["stall_day"] = round(t, 2)
+    out["p_meet"] = 0.8 if cap >= target else 0.15
+    return out, t
+
+
 class ScriptedAgent:
     """Inspect, run the mechanistic model, check glucose, submit.
 
@@ -35,27 +67,10 @@ class ScriptedAgent:
         ep.call("get_run_overview")
         m = ep.call("get_measurements")
         fc = ep.call("run_model", {"model": "compartment_trend"})
-        g, d = m["glucose"], m["days"]
-        rate = (g[-2] - g[-1]) / (d[-1] - d[-2])
-        dens = m["density"]
         sub = {k: fc[k] for k in ("median", "lo", "hi", "stall_day", "p_meet")}
-        if rate > 0:
-            # glucose use scales with biomass, which grows from the day-6 density
-            growth = (dens[-1] / dens[-2]) ** (1 / (d[-1] - d[-2]))
-            days_left, used, t, n = 0.0, 0.0, d[-1], dens[-1]
-            while used < g[-1] - 2.0 and t < 12.0:
-                used += rate * (n / dens[-1]) * 0.1
-                n *= growth ** 0.1
-                t += 0.1
-            if t < 12.0:
-                cap = n * 1.15
-                sub["median"] = min(sub["median"], cap)
-                sub["hi"] = max(sub["median"], min(sub["hi"], cap * 1.3))
-                sub["lo"] = min(sub["lo"], sub["median"] * 0.85)
-                sub["stall_day"] = round(t, 2)
-                target = ep.run.target
-                sub["p_meet"] = 0.8 if cap >= target else 0.15
-                ep.record(reasoning=f"glucose runs out near day {t:.1f}; capped forecast at {cap:.2f}")
+        sub, t_dep = glucose_cap(sub, m["days"], m["density"], m["glucose"], ep.run.target)
+        if t_dep is not None:
+            ep.record(reasoning=f"glucose runs out near day {t_dep:.1f}; capped forecast at {sub['median']:.2f}")
         if self.inflate != 1.0:
             import math
             m = math.log(sub["median"])

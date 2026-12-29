@@ -1,0 +1,17 @@
+[build-system]
+requires = ["hatchling>=1.18"]
+build-backend = "hatchling.build"
+
+[project]
+name = "prolifot-forecast-env"
+version = "0.1.0"
+description = "Forecast a cultivated-meat bioreactor run from five days of data: tools, ProlifOT and baseline forecasters, and a proper-scoring verifiable reward."
+readme = "README.md"
+license = "MIT"
+authors = [{ name = "Jimena Segura" }]
+requires-python = ">=3.10"
+dependencies = ["verifiers>=0.5.2", "prolifot-gym>=0.2.0"]
+keywords = ["bioprocess", "forecasting", "optimal transport", "scientific computing", "tool use"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["prolifot_forecast_env"]

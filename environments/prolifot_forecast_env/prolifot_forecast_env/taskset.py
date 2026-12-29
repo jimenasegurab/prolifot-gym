@@ -43,7 +43,7 @@ class ForecastTask(vf.Task[ForecastData, ForecastState, vf.TaskConfig]):
         run = make_run(self.data.seed)
         sub = {k: oracle(run, rng=0)[k] for k in ("median", "lo", "hi", "stall_day", "p_meet")}
         trace.state.submission = sub
-        return score(sub, run.truth, run.target)["reward"] > 0.95
+        return score(sub, run.truth, run.target)["reward"] > 0.95  # reward v2
 
     @reward(weight=1.0)
     async def forecast_reward(self, trace) -> float:

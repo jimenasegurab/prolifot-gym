@@ -51,6 +51,14 @@ def failure_labels(rec) -> list[str]:
     return labels
 
 
+def rescore(rec):
+    """Score a stored submission under both reward versions (no model is re-run)."""
+    if rec.get("submission"):
+        rec["result"] = score(rec["submission"], rec["truth"], rec["target"], version=2)
+        rec["result_v1"] = score(rec["submission"], rec["truth"], rec["target"], version=1)
+    return rec
+
+
 def ci95(x):
     x = np.asarray(x, float)
     if len(x) < 2:
@@ -67,12 +75,14 @@ def report(records, path):
     L = ["# ProlifOT-Gym evaluation", "",
          f"{len({r['seed'] for r in records})} runs, {len(REGIMES)} regimes, reward in [0, 1] (mean ± 95% bootstrap CI).", "",
          "## Reward by regime", "",
-         "| agent | all | " + " | ".join(REGIMES) + " |", "|---|---|" + "---|" * len(REGIMES)]
+         "Reward v2 (proper, default); the last column is the same submissions under reward v1.", "",
+         "| agent | all | " + " | ".join(REGIMES) + " | all (v1) |", "|---|---|" + "---|" * len(REGIMES) + "---|"]
     for a in agents:
         rs = by[a]
         cells = ["%.3f ± %.3f" % ci95([r["result"]["reward"] for r in rs])]
         for g in REGIMES:
             cells.append("%.3f ± %.3f" % ci95([r["result"]["reward"] for r in rs if r["regime"] == g]))
+        cells.append("%.3f" % np.mean([r.get("result_v1", r["result"])["reward"] for r in rs]))
         L.append(f"| {a} | " + " | ".join(cells) + " |")
     L += ["", "## Where the reward is lost", "",
           "Mean loss per reward term (weight × (1 − term)), and the share of episodes with each failure.", "",
@@ -122,6 +132,7 @@ def main():
         records = [json.loads(l) for l in open(cache)]
     for t in a.traces:
         records += [json.loads(l) for l in open(t)]
+    records = [rescore(r) for r in records]
     print(report(records, os.path.join(a.out, "report.md")))
 
 

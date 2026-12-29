@@ -89,3 +89,23 @@ def test_llm_agent_with_fake_client():
     rec = agent.run(Episode(2))
     assert [e["name"] for e in rec["trace"] if e["type"] == "tool"] == ["get_measurements", "run_model", "submit"]
     assert rec["result"]["valid"]
+
+
+def test_reward_v2_is_proper_in_interval_width():
+    """For a fixed median, the expected WIS is minimised by the true 10/90% quantiles:
+    widening or narrowing a calibrated interval can only lower expected reward."""
+    from prolifot_gym.scoring import weighted_interval_score_log
+    rng = np.random.default_rng(0)
+    y = np.exp(rng.normal(0, 0.3, size=20000))          # truth ~ lognormal(0, 0.3)
+    q = 1.2816 * 0.3                                     # true 10/90% half-width in log space
+    def mean_wis(k):
+        return np.mean([weighted_interval_score_log(1.0, math.exp(-k * q), math.exp(k * q), v) for v in y[:4000]])
+    assert mean_wis(1.0) < mean_wis(0.6) and mean_wis(1.0) < mean_wis(1.6)
+
+
+def test_both_reward_versions_available():
+    run = make_run(3)
+    y = run.truth["N_final"]
+    sub = {"median": y * 1.1, "lo": y * 0.8, "hi": y * 1.4, "stall_day": None, "p_meet": 0.5}
+    r1, r2 = score(sub, run.truth, run.target, version=1), score(sub, run.truth, run.target)
+    assert r2["version"] == 2 and r1["version"] == 1 and r1["reward"] != r2["reward"]

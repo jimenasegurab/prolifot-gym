@@ -9,5 +9,5 @@ from .models import MODELS
 from .scoring import score
 from .sim import REGIMES, make_run
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 __all__ = ["Episode", "MODELS", "REGIMES", "SYSTEM_PROMPT", "TOOLS", "make_run", "score"]
