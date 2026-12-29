@@ -84,7 +84,8 @@ class ScriptedAgent:
 class LLMAgent:
     def __init__(self, model: str, base_url: str | None = None, temperature: float = 0.7, max_turns: int = 16):
         from openai import OpenAI
-        self.client = OpenAI(base_url=base_url or os.environ.get("OPENAI_BASE_URL"))
+        # free tiers rate-limit hard: retry 429s and timeouts with backoff
+        self.client = OpenAI(base_url=base_url or os.environ.get("OPENAI_BASE_URL"), max_retries=8, timeout=180)
         self.model, self.temperature, self.max_turns = model, temperature, max_turns
         self.name = model
 
@@ -129,15 +130,30 @@ def main():
     ap.add_argument("--seeds", default="0-19")
     ap.add_argument("--out", default="results/traces.jsonl")
     ap.add_argument("--inflate", type=float, default=1.0, help="scripted agent: interval inflation")
+    ap.add_argument("--resume", action="store_true", help="keep episodes already in --out and run only the missing seeds")
+    ap.add_argument("--pause", type=float, default=0.0, help="seconds to wait between episodes (rate-limited APIs)")
     a = ap.parse_args()
     agent = ScriptedAgent(a.inflate) if a.model == "scripted" else LLMAgent(a.model, a.base_url)
     os.makedirs(os.path.dirname(a.out) or ".", exist_ok=True)
-    with open(a.out, "w") as f:
+    done = set()
+    if a.resume and os.path.exists(a.out):
+        done = {json.loads(l)["seed"] for l in open(a.out) if l.strip()}
+    import time
+    with open(a.out, "a" if a.resume else "w") as f:
         for s in parse_seeds(a.seeds):
-            rec = agent.run(Episode(s))
+            if s in done:
+                continue
+            try:
+                rec = agent.run(Episode(s))
+            except Exception as e:  # keep going; a failed episode is logged, not scored
+                print(f"seed {s:4d} failed: {type(e).__name__}: {str(e)[:200]}")
+                continue
             rec["agent"] = agent.name
             f.write(dumps(rec) + "\n")
+            f.flush()
             print(f"seed {s:4d} {rec['regime']:13s} reward {rec['result']['reward']:.3f}")
+            if a.pause:
+                time.sleep(a.pause)
 
 
 if __name__ == "__main__":

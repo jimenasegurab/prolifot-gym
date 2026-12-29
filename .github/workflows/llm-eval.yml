@@ -1,0 +1,53 @@
+name: LLM evaluation
+# Runs an LLM agent on ProlifOT-Gym episodes through any OpenAI-compatible API and
+# commits the traces and the updated report. Needs a repository secret LLM_API_KEY.
+# Default: Groq's free tier (no card). Free tiers cap requests and tokens per day, so
+# runs resume: start it again on another day and it continues with the missing seeds.
+on:
+  workflow_dispatch:
+    inputs:
+      model:
+        description: "Model id at the provider"
+        default: "openai/gpt-oss-120b"
+      base_url:
+        description: "OpenAI-compatible base URL"
+        default: "https://api.groq.com/openai/v1"
+      seeds:
+        description: "Seeds to run, e.g. 0-19 (5 per regime) or 0-99"
+        default: "0-19"
+      pause:
+        description: "Seconds between episodes"
+        default: "20"
+permissions:
+  contents: write
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e ".[agent]"
+      - name: run agent
+        env:
+          OPENAI_API_KEY: ${{ secrets.LLM_API_KEY }}
+          MODEL: ${{ inputs.model }}
+        run: |
+          slug=$(echo "$MODEL" | tr '/:' '__')
+          echo "SLUG=$slug" >> $GITHUB_ENV
+          python -m prolifot_gym.agent --model "$MODEL" --base-url "${{ inputs.base_url }}" \
+            --seeds "${{ inputs.seeds }}" --pause "${{ inputs.pause }}" --resume \
+            --out "results/llm/traces_$slug.jsonl"
+      - name: evaluate
+        run: |
+          python -m prolifot_gym.evaluate --models --traces results/traces_scripted.jsonl \
+            results/traces_scripted_calibrated.jsonl results/llm/traces_*.jsonl --out results
+      - name: commit results
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add results/llm results/report.md
+          git commit -m "LLM evaluation: ${{ inputs.model }} on seeds ${{ inputs.seeds }}" || echo "nothing to commit"
+          git push
