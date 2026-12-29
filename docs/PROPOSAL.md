@@ -1,6 +1,6 @@
 # ProlifOT-Gym: research proposal
 
-Jimena Segura · December 2026
+Jimena Segura · December 28, 2026
 
 ## Summary
 
