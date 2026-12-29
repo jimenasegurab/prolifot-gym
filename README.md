@@ -36,6 +36,10 @@ python experiments/grpo.py                          # RL ablation → results/gr
 4. **The first reward paid for overconfidence; the fix is a proper score kept linear.** Reward v1 passed the interval score through exp(−x/c). Sweeping an interval inflation factor over the same forecasts, v1 peaks at 52–61% coverage of a nominal 80% interval; reward v2, the weighted interval score of the 10/50/90% quantiles used linearly, peaks at 78%. A fitted inflation (1.76, from disjoint seeds 100–299) loses reward under v1 (0.733 → 0.729) and gains under v2 (0.806 → 0.812).
 5. **Fixing the reward was necessary but not sufficient: GRPO's advantage normalisation hid the calibration signal.** Training a small policy with GRPO (below), both rewards leave held-out coverage at 59–62%. The calibration gain is worth about 0.002 reward, and dividing each group's advantages by its std reweights tasks so that this small expected gradient is lost. With Dr. GRPO's unnormalised advantages and groups that isolate the interval decision, the policy trained on v2 reaches 79% coverage and the one trained on v1 stops at 69%, at equal reward.
 
+## Next: research proposal
+
+[`docs/PROPOSAL.md`](docs/PROPOSAL.md) sets out the next step: a multi-lineage, single-cell simulator with regime families, and an LLM agent post-trained with prime-rl (Dr. GRPO) and evaluated on regime families it never saw.
+
 ## RL training ablation
 
 `experiments/grpo.py` trains a small structured policy with GRPO on runs 1000–1599 and evaluates the greedy policy on the held-out runs 0–99, three training seeds per cell. The policy makes the agent's three decisions from seven features of the observed run: which forecaster to trust, whether to apply the glucose cap, and how much to widen the interval. It is not an LLM; it isolates the reward and algorithm questions an LLM run would inherit, at a scale where every number can be checked (about 5 minutes on 2 CPU cores).
